@@ -91,7 +91,6 @@ function renderService(){
     '<div><label>قراءة العداد (كم)</label><input type="number" inputmode="numeric" data-f="odo" value="'+esc(d.odo)+'" placeholder="مثال 85000"></div></div>'+
     '<div class="row"><div><label>النوع (كاتيجوري)</label><select data-f="cat">'+db.cats.map(c=>'<option'+(c===d.cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>'+
     '<div><label>مكان الصيانة</label><input data-f="shop" value="'+esc(d.shop)+'" placeholder="اسم المركز أو الميكانيكي"></div></div>'+
-    '<label>تفاصيل (اختياري)</label><input data-f="title" value="'+esc(d.title)+'" placeholder="مثال: زيت وفلاتر">'+
     '<button class="ghost sm" data-act="addcat" style="margin-top:6px">+ نوع جديد</button></div>';
 
   h+='<div class="card"><h2><span>قطع الغيار</span><span class="muted">'+(d.parts.length)+' قطعة</span></h2>';
@@ -124,7 +123,7 @@ function renderService(){
     '<label>المصنعية (ج.م)</label><input type="number" inputmode="numeric" data-f="labor" value="'+esc(d.labor)+'" placeholder="0">'+
     '<label>صورة الفاتورة / الإيصال</label><input type="file" accept="image/*" multiple data-act="photos">'+
     (d.photos.length?'<div class="photos">'+d.photos.map((ph,i)=>'<div class="wrap"><img src="'+ph+'"><button class="del" data-act="delphoto" data-i="'+i+'">✕</button></div>').join('')+'</div>':'')+
-    '<label>ملاحظات</label><textarea data-f="notes" placeholder="أي حاجة عايز تفتكرها">'+esc(d.notes)+'</textarea></div>';
+    '</div>';
 
   const pt=partsTotal(d), tt=pt+(+d.labor||0);
   h+='<div class="card"><div class="totbox"><span>إجمالي القطع</span><b>'+money(pt)+'</b></div>'+
@@ -191,8 +190,7 @@ function renderParts(){
   const rows=db.parts.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   const odo=curOdo(), td=todayISO();
   let h='<div class="card"><h2><span>قائمة القطع</span><span class="pill">'+rows.length+'</span></h2>'+
-    '<div class="row"><div><label>اسم القطعة</label><input id="np" placeholder="مثال: فلتر زيت"></div>'+
-    '<div style="flex:0 0 110px"><label>سعر تقديري</label><input id="npPrice" type="number" inputmode="numeric" placeholder="0"></div></div>'+
+    '<label>اسم القطعة</label><input id="np" placeholder="مثال: فلتر زيت">'+
     '<button data-act="addcatalog2" style="width:100%;margin-top:8px">أضف القطعة للقائمة</button>'+
     '<div class="muted" style="margin-top:8px">أي قطعة تكتبها في صيانة بتتسجل هنا أوتوماتيك.</div></div>';
   if(!rows.length)h+='<div class="card"><div class="empty">القائمة فاضية.</div></div>';
@@ -290,7 +288,7 @@ view().addEventListener('click',e=>{
   if(a==='delpart'){draft.parts.splice(+el.dataset.i,1);if(!draft.parts.length)draft.parts.push({name:'',qty:1,price:''});renderService();return;}
   if(a==='addcat'){const n=prompt('اسم النوع الجديد (مثال: إكسسوارات):');if(n&&n.trim()){const c=n.trim();if(db.cats.indexOf(c)<0)db.cats.push(c);draft.cat=c;save();renderService();}return;}
   if(a==='addcatalog'){const n=prompt('اسم القطعة اللي عايز تضيفها للقائمة:');if(n&&n.trim()){addCatalog(n.trim());draft.parts.push({name:n.trim(),qty:1,price:''});renderService();}return;}
-  if(a==='addcatalog2'){const n=$('#np').value.trim();if(!n){alert('اكتب اسم القطعة');return;}addCatalog(n,$('#npPrice').value);renderParts();return;}
+  if(a==='addcatalog2'){const n=$('#np').value.trim();if(!n){alert('اكتب اسم القطعة');return;}addCatalog(n);renderParts();return;}
   if(a==='delpart2'){if(confirm('تحذف القطعة من القائمة؟ الصيانات المسجلة مش هتتأثر.')){db.parts=db.parts.filter(p=>p.id!==el.dataset.id);save();renderParts();}return;}
   if(a==='adddeferred'){draft.deferredNew.push('');renderService();return;}
   if(a==='dcheck'){const id=el.dataset.id;const i=draft.deferredDone.indexOf(id);if(el.checked){if(i<0)draft.deferredDone.push(id);}else if(i>=0)draft.deferredDone.splice(i,1);return;}
@@ -373,4 +371,4 @@ function doImport(){
 render();
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
-             }
+}
