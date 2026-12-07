@@ -24,8 +24,8 @@ function sortedServices(){return db.services.slice().sort((a,b)=>(a.date<b.date?
 function partsTotal(s){return (s.parts||[]).reduce((t,p)=>t+(+p.price||0)*(+p.qty||1),0);}
 function svcTotal(s){return partsTotal(s)+(+s.labor||0);}
 function allTotals(){let p=0,l=0;db.services.forEach(s=>{p+=partsTotal(s);l+=+s.labor||0});return {parts:p,labor:l,total:p+l,count:db.services.length};}
-function partHistory(name){const n=norm(name),out=[];if(!n)return out;
-  db.services.forEach(s=>(s.parts||[]).forEach(p=>{if(norm(p.name)===n)out.push({s,p});}));
+function partHistory(name,skipId){const n=norm(name),out=[];if(!n)return out;
+  db.services.forEach(s=>{if(skipId&&s.id===skipId)return;(s.parts||[]).forEach(p=>{if(norm(p.name)===n)out.push({s,p});});});
   out.sort((a,b)=>(a.s.date<b.s.date?-1:a.s.date>b.s.date?1:(+a.s.odo||0)-(+b.s.odo||0)));
   return out;}
 function openDeferred(){return db.deferred.filter(d=>!d.done);}
@@ -118,7 +118,13 @@ function renderHome(){
 /* ---------- SERVICE FORM ---------- */
 function newDraft(s){
   const odo=curOdo();
-  if(s)return JSON.parse(JSON.stringify(s));
+  if(s){
+    const c=JSON.parse(JSON.stringify(s));
+    c.parts=(c.parts&&c.parts.length)?c.parts:[{name:'',qty:1,price:''}];
+    c.photos=c.photos||[];c.deferredDone=c.deferredDone||[];c.deferredNew=[''];
+    c.isNew=false;if(c.labor==null)c.labor='';if(!c.cat)c.cat='أخرى';if(!c.title)c.title='';
+    return c;
+  }
   return {id:uid(),date:todayISO(),odo:odo||'',cat:'صيانة دورية',title:'',shop:'',labor:'',parts:[{name:'',qty:1,price:''}],photos:[],notes:'',deferredDone:[],deferredNew:[''],isNew:true};
 }
 function renderService(){
@@ -133,7 +139,7 @@ function renderService(){
 
   h+='<div class="card"><h2><span>قطع الغيار</span><span class="muted">'+(d.parts.length)+' قطعة</span></h2>';
   d.parts.forEach((p,i)=>{
-    const hist=partHistory(p.name);
+    const hist=partHistory(p.name,d.isNew?'':d.id);
     let hint='';
     if(hist.length){
       const last=hist[hist.length-1], prevOdo=+last.s.odo||0, cur=+d.odo||curOdo();
@@ -150,8 +156,10 @@ function renderService(){
     '<div class="row" style="margin-top:4px"><button class="ghost" data-act="addpart">أضف قطعة</button><button class="ghost" data-act="addcatalog">أضف قطعة جديدة للقائمة</button></div></div>';
 
   const dq=openDeferred();
-  if(dq.length){h+='<div class="card"><h2><span>حاجات مؤجلة من قبل</span><span class="pill amber">'+dq.length+'</span></h2>';
-    dq.forEach(x=>{h+='<label class="chk"><input type="checkbox" data-act="dcheck" data-id="'+x.id+'"'+(d.deferredDone.includes(x.id)?' checked':'')+'><span>'+esc(x.name)+(x.note?' <span class="muted">('+esc(x.note)+')</span>':'')+'</span></label>';});
+  if(dq.length){h+='<div class="card"><h2><span>حاجات كانت مؤجلة للصيانة دي</span><span class="pill amber">'+dq.length+'</span></h2>'+
+    '<div class="muted" style="margin-bottom:4px">عملت إيه منها في الصيانة دي؟ علّم على اللي اتعمل، وهيتضاف في قطع الصيانة ويتشال من المؤجل.</div>';
+    dq.forEach(x=>{const done=d.deferredDone.indexOf(x.id)>=0||d.deferredDone.some(n=>norm(n)===norm(x.name));
+      h+='<label class="chk"><input type="checkbox" data-act="dcheck" data-id="'+x.id+'" data-name="'+esc(x.name)+'"'+(done?' checked':'')+'><span>اتعملت: '+esc(x.name)+(x.note?' <span class="muted">('+esc(x.note)+')</span>':'')+'</span></label>';});
     h+='<div class="muted">اللي تعلّمه هيتسجل إنه اتعمل في الصيانة دي ويتشال من المؤجل.</div></div>';}
 
   h+='<div class="card"><h2><span>حاجة تتأجل للصيانة الجاية</span></h2>';
@@ -334,7 +342,10 @@ view().addEventListener('click',e=>{
   if(a==='addcatalog2'){const n=$('#np').value.trim();if(!n){alert('اكتب اسم القطعة');return;}addCatalog(n);renderParts();return;}
   if(a==='delpart2'){if(confirm('تحذف القطعة من القائمة؟ الصيانات المسجلة مش هتتأثر.')){db.parts=db.parts.filter(p=>p.id!==el.dataset.id);save();renderParts();}return;}
   if(a==='adddeferred'){draft.deferredNew.push('');renderService();return;}
-  if(a==='dcheck'){const id=el.dataset.id;const i=draft.deferredDone.indexOf(id);if(el.checked){if(i<0)draft.deferredDone.push(id);}else if(i>=0)draft.deferredDone.splice(i,1);return;}
+  if(a==='dcheck'){const id=el.dataset.id,nm=el.dataset.name||'';const i=draft.deferredDone.indexOf(id);
+    if(el.checked){if(i<0)draft.deferredDone.push(id);if(nm&&!draft.parts.some(p=>norm(p.name)===norm(nm)))draft.parts.push({name:nm,qty:1,price:''});}
+    else{if(i>=0)draft.deferredDone.splice(i,1);if(nm)draft.parts=draft.parts.filter(p=>norm(p.name)!==norm(nm));}
+    renderService();return;}
   if(a==='delphoto'){draft.photos.splice(+el.dataset.i,1);renderService();return;}
   if(a==='saveservice'){saveService();return;}
   if(a==='delservice'){if(confirm('تحذف الصيانة دي نهائي؟')){db.services=db.services.filter(s=>s.id!==el.dataset.id);save();setTab('log');}return;}
@@ -362,11 +373,19 @@ function saveService(){
     const k=norm(p.name);
     return {name:canon[k]||p.name.trim(),qty:+p.qty||1,price:+p.price||0};
   });
-  const doneNames=d.deferredDone.map(id=>{const x=db.deferred.find(y=>y.id===id);return x?x.name:null;}).filter(Boolean);
+  const doneNames=d.deferredDone.map(x=>{const dd=db.deferred.find(y=>y.id===x);return dd?dd.name:(typeof x==='string'?x:null);}).filter(Boolean);
   const newDef=d.deferredNew.map(x=>String(x||'').trim()).filter(Boolean);
   const rec={id:d.id,date:d.date,odo:+d.odo,cat:d.cat||'أخرى',title:(d.title||'').trim(),shop:(d.shop||'').trim(),labor:+d.labor||0,parts:parts,photos:d.photos||[],notes:(d.notes||'').trim(),deferredDone:doneNames,deferredAdded:newDef};
   const i=db.services.findIndex(s=>s.id===d.id);
+  const prev=i>=0?db.services[i]:null;
   if(i>=0)db.services[i]=rec;else db.services.push(rec);
+  if(prev&&(prev.deferredDone||[]).length){
+    prev.deferredDone.forEach(n=>{
+      if(doneNames.some(x=>norm(x)===norm(n)))return;
+      const x=db.deferred.find(y=>norm(y.name)===norm(n));
+      if(x){x.done=false;delete x.doneServiceId;delete x.doneDate;}
+    });
+  }
   parts.forEach(p=>addCatalog(p.name,p.price));
   d.deferredDone.forEach(id=>{const x=db.deferred.find(y=>y.id===id);if(x){x.done=true;x.doneServiceId=d.id;x.doneDate=d.date;}});
   newDef.forEach(n=>db.deferred.push({id:uid(),name:n,note:'',addedAt:d.date,fromOdo:+d.odo,done:false}));
