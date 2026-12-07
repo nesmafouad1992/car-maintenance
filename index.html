@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b5c">
+<title>صيانة العربية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#eef2f4;color:#15221f;font-size:15px;line-height:1.5;padding-bottom:74px}
+header{background:#0f6b5c;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0;font-weight:700}
+header .sub{font-size:12px;opacity:.85}
+main{max-width:720px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.09)}
+.card h2{font-size:15px;margin:0 0 10px;color:#0f6b5c;display:flex;justify-content:space-between;align-items:center}
+.card h3{font-size:14px;margin:0 0 8px;color:#0f6b5c}
+.muted{color:#6b7a76;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f4f8f7;border-radius:10px;padding:9px;text-align:center}
+.stat b{display:block;font-size:16px;color:#0f6b5c}
+.stat span{font-size:11.5px;color:#6b7a76}
+label{display:block;font-size:12.5px;color:#41524e;margin:9px 0 3px;font-weight:600}
+input,select,textarea,button{font-family:inherit;font-size:15px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cbd6d3;border-radius:8px;background:#fff;color:#15221f}
+input:focus,select:focus,textarea:focus{outline:2px solid #9fd3c9;border-color:#0f6b5c}
+textarea{resize:vertical;min-height:52px}
+button{border:0;border-radius:9px;padding:11px 14px;background:#0f6b5c;color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:#e6efed;color:#0f6b5c}
+button.danger{background:#c0392b}
+button.sm{padding:7px 10px;font-size:13px;border-radius:8px}
+button:active{opacity:.85}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.partrow{display:grid;grid-template-columns:1.6fr .55fr .8fr auto;gap:6px;align-items:end;margin-bottom:8px}
+.partrow input{padding:9px}
+.partrow .x{background:#f6e3e1;color:#c0392b;padding:9px 10px;font-size:14px;border-radius:8px}
+.hint{font-size:11.5px;color:#0f6b5c;background:#e8f3f0;border-radius:7px;padding:5px 7px;margin:-4px 0 8px}
+.hint.warn{background:#fdf1e0;color:#9a5b00}
+.list-item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eef2f1;align-items:center}
+.list-item:last-child{border-bottom:0}
+.list-item .t{font-weight:700;font-size:14px}
+.list-item .s{font-size:12px;color:#6b7a76}
+.pill{background:#e6efed;color:#0f6b5c;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.red{background:#fbe6e3;color:#c0392b}
+.pill.amber{background:#fdf1e0;color:#9a5b00}
+.pill.green{background:#e2f3e8;color:#177245}
+.empty{color:#8b9a96;font-size:13px;text-align:center;padding:14px 0}
+nav{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid #dde5e3;display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:#7c8b87;font-size:11px;font-weight:700;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:0}
+nav button.on{color:#0f6b5c}
+nav button .ic{display:block}
+nav button .ic svg{width:21px;height:21px}
+header .logo svg{width:26px;height:26px;stroke:#fff}
+.photos{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.photos img{width:74px;height:74px;object-fit:cover;border-radius:8px;border:1px solid #dde5e3}
+.photos .wrap{position:relative}
+.photos .del{position:absolute;top:-6px;left:-6px;background:#c0392b;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;padding:0;line-height:20px}
+.totbox{display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0}
+.totbox b{color:#0f6b5c}
+.big{font-size:20px;font-weight:800;color:#0f6b5c}
+.chk{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:14px}
+.chk input{width:20px;height:20px;flex:0 0 auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid #eef2f1}
+th{color:#6b7a76;font-weight:600;font-size:12px}
+.bar{height:7px;background:#e6efed;border-radius:4px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:#0f6b5c}
+.badge-n{background:#c0392b;color:#fff;border-radius:999px;font-size:10px;padding:1px 6px;margin-right:4px}
+@media(min-width:700px){body{font-size:16px}main{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2-5h14l2 5v3"/><path d="M3 16h18"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/></svg></div>
+  <div><h1 id="hdrTitle">صيانة العربية</h1><div class="sub" id="hdrSub">كل صيانة وقطع الغيار والمصاريف في مكان واحد</div></div>
+</header>
+<main id="view"></main>
+<nav id="nav">
+  <button data-tab="home" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5.5 10.5V20h13v-9.5"/></svg></span>الرئيسية</button>
+  <button data-tab="service"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>صيانة</button>
+  <button data-tab="log"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>السجل</button>
+  <button data-tab="parts"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>القطع</button>
+  <button data-tab="more"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M12 20V6M19 20v-9"/></svg></span>تقارير</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
