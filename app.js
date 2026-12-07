@@ -29,6 +29,44 @@ function partHistory(name){const n=norm(name),out=[];if(!n)return out;
   out.sort((a,b)=>(a.s.date<b.s.date?-1:a.s.date>b.s.date?1:(+a.s.odo||0)-(+b.s.odo||0)));
   return out;}
 function openDeferred(){return db.deferred.filter(d=>!d.done);}
+function partMeta(){
+  const m={};
+  db.services.forEach(s=>(s.parts||[]).forEach(p=>{
+    const k=norm(p.name); if(!k)return;
+    const e=m[k]||(m[k]={name:p.name,date:'',odo:0,count:0});
+    e.count++;
+    if(!e.date||s.date>e.date||(s.date===e.date&&(+s.odo||0)>e.odo)){e.date=s.date;e.odo=+s.odo||0;e.name=p.name;}
+  }));
+  return m;
+}
+function partSuggestions(q){
+  const m=partMeta();
+  const used=Object.keys(m).map(k=>m[k]).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const nq=norm(q);
+  if(nq)return used.filter(x=>norm(x.name).indexOf(nq)>=0);
+  const seen={};used.forEach(x=>seen[norm(x.name)]=1);
+  const rest=db.parts.filter(p=>!seen[norm(p.name)]).map(p=>({name:p.name,date:'',odo:0,count:0}));
+  return used.concat(rest);
+}
+function pickerInner(i){
+  const q=(draft.parts[i]||{}).name||'';
+  const list=partSuggestions(q);
+  const typed=q.trim();
+  let h='<div class="picker-h">قطع غيّرتها قبل كده — الأحدث الأول</div>';
+  if(!list.length)h+='<div class="empty" style="padding:6px 0">لسه مفيش قطع مسجلة، اكتب اسمها وخلاص.</div>';
+  list.slice(0,12).forEach(x=>{
+    h+='<button class="pk" data-act="pick" data-i="'+i+'" data-name="'+esc(x.name)+'">'+esc(x.name)+
+       (x.date?'<span>آخر مرة '+fmtDate(x.date)+' · '+num(x.odo)+' كم · '+x.count+' مرة</span>':'<span>في القائمة، لسه ماتغيرتش</span>')+'</button>';
+  });
+  const isNew=typed&&!list.some(x=>norm(x.name)===norm(typed));
+  if(isNew)h+='<button class="pk newp" data-act="picknew" data-i="'+i+'">قطعة جديدة: '+esc(typed)+'</button>';
+  return h;
+}
+function showPicker(i){
+  document.querySelectorAll('.picker').forEach(e=>{e.style.display='none';});
+  const el=document.getElementById('picker'+i);
+  if(el){el.innerHTML=pickerInner(i);el.style.display='block';}
+}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 /* ---------- header / nav ---------- */
@@ -102,12 +140,13 @@ function renderService(){
       const km=cur&&prevOdo?Math.max(0,cur-prevOdo):0, mo=monthsBetween(last.s.date,d.date||todayISO());
       hint='<div class="hint">آخر مرة: '+fmtDate(last.s.date)+' عند '+num(prevOdo)+' كم — عدّى '+num(km)+' كم و '+mo+' شهر'+(last.price?' · سعرها آخر مرة '+money(last.price):'')+'</div>';
     }
-    h+='<div class="partrow"><div><label'+(i?' style="visibility:hidden"':'')+'>القطعة</label><input list="partlist" data-p="'+i+'" data-pf="name" value="'+esc(p.name)+'" placeholder="اكتب أو اختار"></div>'+
+    h+='<div class="partrow"><div><label'+(i?' style="visibility:hidden"':'')+'>القطعة</label><input data-p="'+i+'" data-pf="name" value="'+esc(p.name)+'" placeholder="دوس تختار من قطعك"></div>'+
       '<div><label'+(i?' style="visibility:hidden"':'')+'>عدد</label><input type="number" inputmode="numeric" data-p="'+i+'" data-pf="qty" value="'+esc(p.qty)+'"></div>'+
       '<div><label'+(i?' style="visibility:hidden"':'')+'>سعر القطعة</label><input type="number" inputmode="numeric" data-p="'+i+'" data-pf="price" value="'+esc(p.price)+'" placeholder="0"></div>'+
-      '<button class="x" data-act="delpart" data-i="'+i+'">✕</button></div>'+hint;
+      '<button class="x" data-act="delpart" data-i="'+i+'">✕</button></div>'+
+      '<div class="picker" id="picker'+i+'" style="display:none"></div>'+hint;
   });
-  h+='<datalist id="partlist">'+db.parts.map(p=>'<option value="'+esc(p.name)+'">').join('')+'</datalist>'+
+
     '<div class="row" style="margin-top:4px"><button class="ghost" data-act="addpart">أضف قطعة</button><button class="ghost" data-act="addcatalog">أضف قطعة جديدة للقائمة</button></div></div>';
 
   const dq=openDeferred();
@@ -261,10 +300,12 @@ function renderMore(){
 /* ---------- EVENTS ---------- */
 document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab);});
 
+view().addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.pf==='name'){showPicker(+t.dataset.p);}});
 view().addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.f&&draft){draft[t.dataset.f]=t.value;}
-  if(t.dataset.p!==undefined&&draft){const i=+t.dataset.p;draft.parts[i][t.dataset.pf]=t.value;}
+  if(t.dataset.p!==undefined&&draft){const i=+t.dataset.p;draft.parts[i][t.dataset.pf]=t.value;
+    if(t.dataset.pf==='name'){const el=document.getElementById('picker'+i);if(el){el.innerHTML=pickerInner(i);el.style.display='block';}}}
   if(t.dataset.dn!==undefined&&draft){draft.deferredNew[+t.dataset.dn]=t.value;}
 });
 view().addEventListener('change',e=>{
@@ -284,6 +325,8 @@ view().addEventListener('click',e=>{
   if(a==='lic'){setTab('more');return;}
   if(a==='detail'){detailId=el.dataset.id;tab='log';render();window.scrollTo(0,0);return;}
   if(a==='edit'){const s=db.services.find(x=>x.id===el.dataset.id);if(s){draft=newDraft(s);tab='service';render();window.scrollTo(0,0);}return;}
+  if(a==='pick'){const i=+el.dataset.i;draft.parts[i].name=el.dataset.name;renderService();return;}
+  if(a==='picknew'){renderService();return;}
   if(a==='addpart'){draft.parts.push({name:'',qty:1,price:''});renderService();return;}
   if(a==='delpart'){draft.parts.splice(+el.dataset.i,1);if(!draft.parts.length)draft.parts.push({name:'',qty:1,price:''});renderService();return;}
   if(a==='addcat'){const n=prompt('اسم النوع الجديد (مثال: إكسسوارات):');if(n&&n.trim()){const c=n.trim();if(db.cats.indexOf(c)<0)db.cats.push(c);draft.cat=c;save();renderService();}return;}
@@ -312,7 +355,13 @@ function saveService(){
   const d=draft;
   if(!d.date){alert('اكتب تاريخ الصيانة');return;}
   if(!d.odo||+d.odo<=0){alert('اكتب قراءة العداد بالكيلومتر');return;}
-  const parts=d.parts.filter(p=>norm(p.name)).map(p=>({name:p.name.trim(),qty:+p.qty||1,price:+p.price||0}));
+  const canon={};
+  db.parts.forEach(p=>{const k=norm(p.name);if(k&&!canon[k])canon[k]=p.name;});
+  Object.keys(partMeta()).forEach(k=>{if(!canon[k])canon[k]=partMeta()[k].name;});
+  const parts=d.parts.filter(p=>norm(p.name)).map(p=>{
+    const k=norm(p.name);
+    return {name:canon[k]||p.name.trim(),qty:+p.qty||1,price:+p.price||0};
+  });
   const doneNames=d.deferredDone.map(id=>{const x=db.deferred.find(y=>y.id===id);return x?x.name:null;}).filter(Boolean);
   const newDef=d.deferredNew.map(x=>String(x||'').trim()).filter(Boolean);
   const rec={id:d.id,date:d.date,odo:+d.odo,cat:d.cat||'أخرى',title:(d.title||'').trim(),shop:(d.shop||'').trim(),labor:+d.labor||0,parts:parts,photos:d.photos||[],notes:(d.notes||'').trim(),deferredDone:doneNames,deferredAdded:newDef};
