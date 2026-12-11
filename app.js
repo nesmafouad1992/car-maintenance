@@ -1,19 +1,26 @@
 /* صيانة العربية - app logic */
 const KEY='car_maint_v1';
 const DEF_CATS=['صيانة دورية','إطارات','فرامل','كهرباء','تكييف','سمكرة ودهان','إصلاح عطل','أخرى'];
-let db=load(), tab='home', draft=null, detailId=null, moreMsg='', logCat='الكل';
+const DEF_EXP=['بنزين','كهرباء'];
+let db=load(), tab='home', draft=null, detailId=null, moreMsg='', logCat='الكل', expCat='الكل', expMsg='';
 const $=s=>document.querySelector(s);
 const view=()=>$('#view');
 
 function load(){
-  try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.v){r.services=r.services||[];r.parts=r.parts||[];r.deferred=r.deferred||[];r.license=r.license||{issue:'',expiry:''};r.car=r.car||{name:'عربيتي',plate:''};r.cats=r.cats&&r.cats.length?r.cats:DEF_CATS.slice();
+  try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.v){r.services=r.services||[];r.parts=r.parts||[];r.deferred=r.deferred||[];r.expenses=r.expenses||[];r.expCats=r.expCats&&r.expCats.length?r.expCats:DEF_EXP.slice();if(r.fuel&&r.fuel.length){r.fuel.forEach(f=>r.expenses.push({id:f.id,cat:'بنزين',date:f.date,amount:f.amount}));r.fuel=[];}r.license=r.license||{issue:'',expiry:''};r.car=r.car||{name:'عربيتي',plate:''};r.cats=r.cats&&r.cats.length?r.cats:DEF_CATS.slice();
     r.services.forEach(s=>{if(!s.cat)s.cat=(DEF_CATS.indexOf(s.title)>=0?s.title:'أخرى');});return r;}}catch(e){}
-  return {v:1,car:{name:'عربيتي',plate:''},license:{issue:'',expiry:''},services:[],parts:[],deferred:[],cats:DEF_CATS.slice()};
+  return {v:1,car:{name:'عربيتي',plate:''},license:{issue:'',expiry:''},services:[],parts:[],deferred:[],expenses:[],expCats:DEF_EXP.slice(),cats:DEF_CATS.slice()};
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert('مش قادر يحفظ: مساحة التخزين مليانة. امسح صورة فاتورة قديمة أو اعمل تصدير للنسخة.');}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function num(n){n=Number(n||0);return n.toLocaleString('en-US',{maximumFractionDigits:2});}
 function money(n){return num(Math.round(Number(n||0)))+' ج.م';}
+function fmtMonth(k){if(!k)return '—';const p=k.split('-');return p[1]+'/'+p[0];}
+function monthKey(iso){return (iso||'').slice(0,7);}
+function expCats(){return (db.expCats&&db.expCats.length)?db.expCats:DEF_EXP.slice();}
+function expSum(l){return (l||[]).reduce((t,e)=>t+(+e.amount||0),0);}
+function expList(cat){const l=(db.expenses||[]).filter(e=>cat==='الكل'||e.cat===cat);return l.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));}
+function expMonthSum(l,m){return expSum((l||[]).filter(e=>monthKey(e.date)===m));}
 function todayISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function fmtDate(iso){if(!iso)return '—';const p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
 function monthsBetween(isoA,isoB){if(!isoA||!isoB)return 0;const a=new Date(isoA),b=new Date(isoB);let m=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth());if(b.getDate()<a.getDate())m--;return Math.max(0,m);}
@@ -77,6 +84,7 @@ function render(){
   if(hb){const ic=hb.querySelector('.ic');hb.innerHTML=(ic?ic.outerHTML:'')+'الرئيسية'+(n?'<span class="badge-n">'+n+'</span>':'');}
   if(tab==='home')renderHome();
   else if(tab==='service')renderService();
+  else if(tab==='exp')renderExpenses();
   else if(tab==='log')renderLog();
   else if(tab==='parts')renderParts();
   else if(tab==='more')renderMore();
@@ -85,6 +93,9 @@ function render(){
 /* ---------- HOME ---------- */
 function renderHome(){
   const t=allTotals(), odo=curOdo(), ss=sortedServices(), last=ss[0];
+  const _m=monthKey(todayISO());
+  const mSvc=ss.filter(s=>monthKey(s.date)===_m).reduce((a,s)=>a+svcTotal(s),0);
+  const mExp=expMonthSum(db.expenses||[],_m);
   let alerts='';
   const lic=db.license||{};
   if(lic.expiry){const d=daysBetween(todayISO(),lic.expiry);
@@ -95,7 +106,9 @@ function renderHome(){
     '<div class="grid3"><div class="stat"><b>'+money(t.total)+'</b><span>إجمالي المصروف</span></div>'+
     '<div class="stat"><b>'+t.count+'</b><span>عدد الصيانات</span></div>'+
     '<div class="stat"><b>'+(last?fmtDate(last.date):'—')+'</b><span>آخر صيانة</span></div></div>'+
-    '<div class="muted" style="margin-top:8px">قطع غيار: '+money(t.parts)+' · مصنعية: '+money(t.labor)+'</div></div>';
+    '<div class="muted" style="margin-top:8px">قطع غيار: '+money(t.parts)+' · مصنعية: '+money(t.labor)+'</div>'+
+    '<div class="muted" style="margin-top:4px">الإجمالي الكلي مع المصاريف: <b>'+money(t.total+expSum(db.expenses||[]))+'</b></div>'+
+    '<div class="muted" style="margin-top:4px">الشهر ده ('+fmtMonth(_m)+'): صيانة '+money(mSvc)+' · مصاريف '+money(mExp)+'</div></div>';
 
   h+='<div class="card"><h2><span>الصيانة الجاية</span><span class="pill '+(deferred.length?'amber':'green')+'">'+deferred.length+' حاجة</span></h2>';
   if(!deferred.length)h+='<div class="empty">مفيش حاجة مؤجلة. أي حاجة تأجلها في صيانة هتظهر هنا لحد ما تتعمل.</div>';
@@ -183,6 +196,53 @@ function renderService(){
 }
 
 /* ---------- LOG + DETAIL ---------- */
+/* ---------- EXPENSES ---------- */
+function renderExpenses(){
+  const t=allTotals(), m=monthKey(todayISO()), cats=expCats(), all=db.expenses||[];
+  const expAll=expSum(all), kulli=t.total+expAll;
+  const mSvc=db.services.filter(s=>monthKey(s.date)===m).reduce((a,s)=>a+svcTotal(s),0);
+  const mExp=expMonthSum(all,m);
+  const sel=expCat, isSvc=sel==='صيانة';
+  const list=isSvc?[]:expList(sel);
+  const selTotal=isSvc?t.total:expSum(list);
+  const selMonth=isSvc?mSvc:expMonthSum(list,m);
+  const selCount=isSvc?db.services.length:list.length;
+  const byM={};
+  if(isSvc){db.services.forEach(s=>{const k=monthKey(s.date);if(!k)return;byM[k]=byM[k]||{t:0,n:0};byM[k].t+=svcTotal(s);byM[k].n++;});}
+  else{list.forEach(e=>{const k=monthKey(e.date);if(!k)return;byM[k]=byM[k]||{t:0,n:0};byM[k].t+=+e.amount||0;byM[k].n++;});}
+  const mk=Object.keys(byM).sort().reverse();
+  const fuelT=expSum(all.filter(e=>e.cat==='بنزين'));
+  const pills=['الكل','صيانة'].concat(cats).map(c=>'<button class="sm" data-act="expcat" data-cat="'+esc(c)+'" style="'+(c===sel?'':'background:#e6efed;color:#0f6b5c')+'">'+esc(c)+'</button>').join(' ');
+  let h='<div class="card"><h2><span>سجّل مصروف</span></h2>'+
+    '<div class="row"><div><label>المبلغ (ج.م)</label><input type="number" inputmode="numeric" id="expAmount" placeholder="مثال 500"></div>'+
+    '<div><label>التاريخ</label><input type="date" id="expDate" value="'+todayISO()+'"></div></div>'+
+    '<label>القسم</label><select id="expCatSel">'+cats.map(c=>'<option'+(c===sel?' selected':'')+'>'+esc(c)+'</option>').join('')+'<option value="__new">+ قسم جديد</option></select>'+
+    '<button data-act="addexp" style="width:100%;margin-top:10px">سجّل المصروف</button>'+
+    (expMsg?'<div class="hint" style="margin-top:8px">'+esc(expMsg)+'</div>':'')+'</div>';
+  h+='<div class="card"><h2><span>الأقسام</span></h2><div style="display:flex;gap:6px;flex-wrap:wrap">'+pills+'</div>'+
+    '<div class="muted" style="margin-top:9px">الإجمالي الكلي: صيانة '+money(t.total)+' + مصاريف '+money(expAll)+' = <b>'+money(kulli)+'</b></div>'+
+    (sel!=='الكل'&&!isSvc?'<button class="ghost sm" data-act="delexpcat" data-cat="'+esc(sel)+'" style="margin-top:8px">حذف قسم «'+esc(sel)+'»</button>':'')+'</div>';
+  h+='<div class="card"><h2><span>'+(sel==='الكل'?'كل المصاريف':esc(sel))+'</span><span class="pill">'+money(selTotal)+'</span></h2>'+
+    '<div class="grid2"><div class="stat"><b>'+money(selTotal)+'</b><span>إجمالي '+(isSvc?'الصيانة':sel==='الكل'?'المصاريف':'القسم')+'</span></div>'+
+    '<div class="stat"><b>'+money(selMonth)+'</b><span>الشهر ده ('+fmtMonth(m)+')</span></div>'+
+    '<div class="stat"><b>'+selCount+'</b><span>'+(isSvc?'عدد الصيانات':'عدد الحركات')+'</span></div>'+
+    '<div class="stat"><b>'+money(kulli)+'</b><span>الإجمالي الكلي</span></div></div>'+
+    (sel==='الكل'?'<div class="muted" style="margin-top:8px">صيانة '+money(t.total)+' · بنزين '+money(fuelT)+' · باقي الأقسام '+money(expAll-fuelT)+'</div>':'')+
+    '<div class="muted" style="margin-top:6px">الشهر ده: صيانة '+money(mSvc)+' · مصاريف '+money(mExp)+'</div>'+
+    (isSvc?'<div class="muted" style="margin-top:6px">الصيانة بتتسجل من تاب «صيانة» بتفاصيلها وقطعها، وهنا بتظهر كقسم لوحده.</div>':'')+'</div>';
+  if(mk.length)h+='<div class="card"><h2><span>بالشهر</span></h2><table><tr><th>شهر</th><th>'+(isSvc?'صيانات':'حركات')+'</th><th>المجموع</th></tr>'+
+    mk.map(k=>'<tr><td>'+fmtMonth(k)+'</td><td>'+byM[k].n+'</td><td><b>'+money(byM[k].t)+'</b></td></tr>').join('')+'</table></div>';
+  h+='<div class="card"><h2><span>الحركات</span><span class="muted">'+selCount+'</span></h2>';
+  if(isSvc){
+    const ss=sortedServices();
+    h+=ss.length?ss.map(s=>'<div class="list-item" data-act="detail" data-id="'+s.id+'"><div><div class="t">'+esc(s.cat||'أخرى')+(s.title?' — '+esc(s.title):'')+'</div><div class="s">'+fmtDate(s.date)+' · '+num(s.odo)+' كم</div></div><span class="pill">'+money(svcTotal(s))+'</span></div>').join(''):'<div class="empty">لسه مفيش صيانات مسجلة.</div>';
+  } else {
+    h+=list.length?list.map(e=>'<div class="list-item"><div><div class="t">'+money(e.amount)+'</div><div class="s">'+fmtDate(e.date)+(sel==='الكل'?' · '+esc(e.cat):'')+'</div></div><button class="ghost sm" data-act="delexp" data-id="'+e.id+'">حذف</button></div>').join(''):'<div class="empty">مفيش مصاريف في القسم ده. سجّل أول مصروف من فوق.</div>';
+  }
+  h+='</div>';
+  view().innerHTML=h;
+}
+
 function renderLog(){
   if(detailId){const s=db.services.find(x=>x.id===detailId);if(s)return renderDetail(s);detailId=null;}
   const t=allTotals(), ss=sortedServices();
@@ -271,11 +331,30 @@ function renderMore(){
   ss.forEach(s=>(s.parts||[]).forEach(p=>{const k=norm(p.name);if(!k)return;partSpend[k]=partSpend[k]||{name:p.name,t:0,n:0};partSpend[k].t+=(+p.price||0)*(+p.qty||1);partSpend[k].n++;}));
   const top=Object.values(partSpend).sort((a,b)=>b.t-a.t).slice(0,6);
   const maxTop=top.length?top[0].t:1;
+  const expAllR=db.expenses||[], expTotalR=expSum(expAllR), kulliR=t.total+expTotalR, mNow=monthKey(todayISO());
+  const mSvcR=ss.filter(s=>monthKey(s.date)===mNow).reduce((a,s)=>a+svcTotal(s),0), mExpR=expMonthSum(expAllR,mNow);
   let h='<div class="card"><h2><span>ملخص المصاريف</span></h2>'+
-    '<div class="grid2"><div class="stat"><b>'+money(t.total)+'</b><span>الإجمالي</span></div>'+
+    '<div class="grid2"><div class="stat"><b>'+money(kulliR)+'</b><span>الإجمالي الكلي</span></div>'+
+    '<div class="stat"><b>'+money(mSvcR+mExpR)+'</b><span>الشهر ده ('+fmtMonth(mNow)+')</span></div>'+
+    '<div class="stat"><b>'+money(t.total)+'</b><span>صيانة</span></div>'+
+    '<div class="stat"><b>'+money(expTotalR)+'</b><span>مصاريف تانية</span></div>'+
     '<div class="stat"><b>'+(t.count?money(t.total/t.count):'—')+'</b><span>متوسط الصيانة</span></div>'+
-    '<div class="stat"><b>'+(cpk?num(cpk)+' ج.م':'—')+'</b><span>تكلفة الكيلومتر</span></div>'+
-    '<div class="stat"><b>'+num(km)+' كم</b><span>المسافة المسجلة</span></div></div></div>';
+    '<div class="stat"><b>'+(cpk?num(cpk)+' ج.م':'—')+'</b><span>تكلفة الكيلومتر</span></div></div>'+
+    '<div class="muted" style="margin-top:8px">المسافة المسجلة: '+num(km)+' كم</div></div>';
+  const fM={};expAllR.forEach(e=>{const k=monthKey(e.date);if(!k)return;fM[k]=(fM[k]||0)+(+e.amount||0)});
+  const sM={};ss.forEach(s=>{const k=monthKey(s.date);if(!k)return;sM[k]=(sM[k]||0)+svcTotal(s)});
+  const allM=Array.from(new Set(Object.keys(fM).concat(Object.keys(sM)))).sort().reverse();
+  if(allM.length){
+    h+='<div class="card"><h2><span>الصيانة والمصاريف بالشهر</span></h2><table><tr><th>شهر</th><th>صيانة</th><th>مصاريف</th><th>إجمالي</th></tr>'+
+      allM.map(k=>'<tr><td>'+fmtMonth(k)+'</td><td>'+money(sM[k]||0)+'</td><td>'+money(fM[k]||0)+'</td><td><b>'+money((sM[k]||0)+(fM[k]||0))+'</b></td></tr>').join('')+
+      '<tr><td><b>الإجمالي</b></td><td><b>'+money(t.total)+'</b></td><td><b>'+money(expTotalR)+'</b></td><td><b>'+money(kulliR)+'</b></td></tr></table></div>';
+  }
+  const cRows=expCats().map(c=>{const l=expAllR.filter(e=>e.cat===c);return {c:c,t:expSum(l),n:l.length,m:expMonthSum(l,mNow)};}).sort((a,b)=>b.t-a.t);
+  if(cRows.length){
+    h+='<div class="card"><h2><span>المصاريف بالأقسام</span></h2><table><tr><th>قسم</th><th>حركات</th><th>الشهر ده</th><th>الإجمالي</th></tr>'+
+      cRows.map(x=>'<tr><td>'+esc(x.c)+'</td><td>'+x.n+'</td><td>'+money(x.m)+'</td><td><b>'+money(x.t)+'</b></td></tr>').join('')+
+      '<tr><td><b>الإجمالي</b></td><td><b>'+expAllR.length+'</b></td><td><b>'+money(mExpR)+'</b></td><td><b>'+money(expTotalR)+'</b></td></tr></table></div>';
+  }
   if(ykeys.length){h+='<div class="card"><h2><span>بالسنة</span></h2><table><tr><th>سنة</th><th>قطع</th><th>مصنعية</th><th>إجمالي</th></tr>'+
     ykeys.map(y=>'<tr><td>'+y+'</td><td>'+money(years[y].p)+'</td><td>'+money(years[y].l)+'</td><td><b>'+money(years[y].p+years[y].l)+'</b></td></tr>').join('')+'</table></div>';}
   const cats={};ss.forEach(s=>{const k=s.cat||'أخرى';cats[k]=cats[k]||{p:0,l:0,n:0};cats[k].p+=partsTotal(s);cats[k].l+=+s.labor||0;cats[k].n++;});
@@ -351,9 +430,20 @@ view().addEventListener('click',e=>{
   if(a==='delservice'){if(confirm('تحذف الصيانة دي نهائي؟')){db.services=db.services.filter(s=>s.id!==el.dataset.id);save();setTab('log');}return;}
   if(a==='savelic'){db.license={issue:$('#licIssue').value,expiry:$('#licExpiry').value};save();moreMsg='اتحفظت تواريخ الرخصة.';renderMore();return;}
   if(a==='savecar'){db.car.name=$('#carName').value.trim()||'عربيتي';db.car.plate=$('#carPlate').value.trim();save();moreMsg='اتحفظت بيانات العربية.';renderMore();return;}
+  if(a==='expcat'){expCat=el.dataset.cat;expMsg='';renderExpenses();return;}
+  if(a==='addexp'){let c=$('#expCatSel').value;
+    if(c==='__new'){const n=prompt('اسم القسم الجديد (مثال: غسيل):');if(!n||!n.trim())return;c=n.trim();db.expCats=expCats();if(db.expCats.indexOf(c)<0)db.expCats.push(c);}
+    const amt=+($('#expAmount').value||0),dt=$('#expDate').value||todayISO();
+    if(!amt||amt<=0){alert('اكتب المبلغ');return;}
+    db.expenses=db.expenses||[];db.expenses.push({id:uid(),cat:c,date:dt,amount:amt});save();
+    expCat=c;expMsg='اتسجل مصروف '+money(amt)+' في «'+c+'» بتاريخ '+fmtDate(dt)+'.';renderExpenses();return;}
+  if(a==='delexp'){if(confirm('تحذف المصروف ده؟')){db.expenses=(db.expenses||[]).filter(e=>e.id!==el.dataset.id);save();expMsg='';renderExpenses();}return;}
+  if(a==='delexpcat'){const c=el.dataset.cat,n=(db.expenses||[]).filter(e=>e.cat===c).length;
+    if(confirm('تحذف قسم «'+c+'»'+(n?' و'+n+' حركة فيه':'')+'؟')){db.expCats=expCats().filter(x=>x!==c);db.expenses=(db.expenses||[]).filter(e=>e.cat!==c);expCat='الكل';save();expMsg='';renderExpenses();}return;}
+
   if(a==='export'){exportJSON();return;}
   if(a==='import'){doImport();return;}
-  if(a==='reset'){if(confirm('هتمسح كل الصيانات والقطع من الجهاز. متأكد؟')){if(confirm('آخر تأكيد: امسح كل حاجة؟')){db=load(),db={v:1,car:{name:'عربيتي',plate:''},license:{issue:'',expiry:''},services:[],parts:[],deferred:[]};save();setTab('home');}}return;}
+  if(a==='reset'){if(confirm('هتمسح كل الصيانات والقطع من الجهاز. متأكد؟')){if(confirm('آخر تأكيد: امسح كل حاجة؟')){db=load(),db={v:1,car:{name:'عربيتي',plate:''},license:{issue:'',expiry:''},services:[],parts:[],deferred:[],expenses:[],expCats:DEF_EXP.slice()};save();setTab('home');}}return;}
 });
 
 /* ---------- ACTIONS ---------- */
@@ -428,7 +518,7 @@ function doImport(){
       const o=JSON.parse(rd.result);
       if(!o||!o.v||!Array.isArray(o.services))throw 0;
       if(!confirm('هيتم استبدال البيانات الحالية بالنسخة ('+o.services.length+' صيانة). نكمل؟'))return;
-      db=o;db.parts=db.parts||[];db.deferred=db.deferred||[];db.license=db.license||{issue:'',expiry:''};db.car=db.car||{name:'عربيتي',plate:''};
+      db=o;db.parts=db.parts||[];db.deferred=db.deferred||[];db.expenses=db.expenses||[];db.expCats=(db.expCats&&db.expCats.length)?db.expCats:DEF_EXP.slice();db.license=db.license||{issue:'',expiry:''};db.car=db.car||{name:'عربيتي',plate:''};
       save();moreMsg='تم الاستيراد: '+o.services.length+' صيانة.';renderMore();
     }catch(e){alert('الملف مش نسخة صحيحة.');}
   };
