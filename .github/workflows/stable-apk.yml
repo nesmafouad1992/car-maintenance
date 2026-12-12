@@ -1,0 +1,36 @@
+name: stable-apk-link
+
+# Keeps https://github.com/<owner>/<repo>/releases/latest/download/<alias> working:
+# every published release gets the newest APK re-uploaded under a fixed file name.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  alias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the newest APK under the fixed download name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag="$GITHUB_REF_NAME"
+          alias_name="car-maintenance-latest.apk"
+          asset=$(gh release view "$tag" -R "$repo" --json assets --jq '.assets[].name' | grep '\.apk$' | grep -v "^${alias_name}$" | head -n 1 || true)
+          if [ -z "$asset" ]; then
+            echo "no versioned APK asset on $tag, nothing to alias"
+            exit 0
+          fi
+          tmp=$(mktemp -d)
+          gh release download "$tag" -R "$repo" -p "$asset" -D "$tmp"
+          cp "$tmp/$asset" "$tmp/$alias_name"
+          if gh release view "$tag" -R "$repo" --json assets --jq '.assets[].name' | grep -qx "$alias_name"; then
+            gh release delete-asset "$tag" "$alias_name" -R "$repo" -y
+          fi
+          gh release upload "$tag" "$tmp/$alias_name" -R "$repo"
