@@ -15,6 +15,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function num(n){n=Number(n||0);return n.toLocaleString('en-US',{maximumFractionDigits:2});}
 function money(n){return num(Math.round(Number(n||0)))+' ج.م';}
+function nw(s){return '<span style="white-space:nowrap">'+s+'</span>';}
 function fmtMonth(k){if(!k)return '—';const p=k.split('-');return p[1]+'/'+p[0];}
 function monthKey(iso){return (iso||'').slice(0,7);}
 function expCats(){return (db.expCats&&db.expCats.length)?db.expCats:DEF_EXP.slice();}
@@ -96,6 +97,7 @@ function renderHome(){
   const _m=monthKey(todayISO());
   const mSvc=ss.filter(s=>monthKey(s.date)===_m).reduce((a,s)=>a+svcTotal(s),0);
   const mExp=expMonthSum(db.expenses||[],_m);
+  const expAll=expSum(db.expenses||[]);
   let alerts='';
   const lic=db.license||{};
   if(lic.expiry){const d=daysBetween(todayISO(),lic.expiry);
@@ -103,12 +105,16 @@ function renderHome(){
     else if(d<=60)alerts+='<div class="hint warn">رخصة العربية تنتهي بعد '+d+' يوم ('+fmtDate(lic.expiry)+') — جدّدها.</div>';}
   const deferred=openDeferred();
   let h='<div class="card"><h2><span>'+esc(db.car.name||'عربيتي')+'</span><span class="pill">'+num(odo)+' كم</span></h2>'+alerts+
-    '<div class="grid3"><div class="stat"><b>'+money(t.total)+'</b><span>إجمالي المصروف</span></div>'+
-    '<div class="stat"><b>'+t.count+'</b><span>عدد الصيانات</span></div>'+
-    '<div class="stat"><b>'+(last?fmtDate(last.date):'—')+'</b><span>آخر صيانة</span></div></div>'+
-    '<div class="muted" style="margin-top:8px">قطع غيار: '+money(t.parts)+' · مصنعية: '+money(t.labor)+'</div>'+
-    '<div class="muted" style="margin-top:4px">الإجمالي الكلي مع المصاريف: <b>'+money(t.total+expSum(db.expenses||[]))+'</b></div>'+
-    '<div class="muted" style="margin-top:4px">الشهر ده ('+fmtMonth(_m)+'): صيانة '+money(mSvc)+' · مصاريف '+money(mExp)+'</div></div>';
+    '<div class="stat" style="background:#e8f3f0;padding:12px"><b style="font-size:23px">'+money(t.total+expAll)+'</b><span>الإجمالي الكلي (صيانة + مصاريف)</span></div>'+
+    '<div style="margin-top:10px">'+
+      '<div class="totbox"><span>صيانة</span><b>'+money(t.total)+'</b></div>'+
+      '<div class="totbox" style="padding-right:16px"><span class="muted">قطع غيار</span><span class="muted">'+money(t.parts)+'</span></div>'+
+      '<div class="totbox" style="padding-right:16px"><span class="muted">مصنعية</span><span class="muted">'+money(t.labor)+'</span></div>'+
+      expCats().map(c=>'<div class="totbox"><span>'+esc(c)+'</span><b>'+money(expSum((db.expenses||[]).filter(e=>e.cat===c)))+'</b></div>').join('')+
+      '<div class="totbox" style="border-top:1px solid #e5eeeb;margin-top:6px;padding-top:6px"><span><b>الإجمالي الكلي</b></span><b>'+money(t.total+expAll)+'</b></div>'+
+    '</div>'+
+    '<div class="muted" style="margin-top:8px">'+t.count+' صيانة · آخر صيانة '+(last?fmtDate(last.date):'—')+'</div>'+
+    '<div class="muted" style="margin-top:2px">الشهر ده ('+fmtMonth(_m)+'): صيانة '+nw(money(mSvc))+' · مصاريف '+nw(money(mExp))+' · الإجمالي '+nw(money(mSvc+mExp))+'</div></div>';
 
   h+='<div class="card"><h2><span>الصيانة الجاية</span><span class="pill '+(deferred.length?'amber':'green')+'">'+deferred.length+' حاجة</span></h2>';
   if(!deferred.length)h+='<div class="empty">مفيش حاجة مؤجلة. أي حاجة تأجلها في صيانة هتظهر هنا لحد ما تتعمل.</div>';
@@ -223,7 +229,7 @@ function renderExpenses(){
     '<div class="muted" style="margin-top:9px">الإجمالي الكلي: صيانة '+money(t.total)+' + مصاريف '+money(expAll)+' = <b>'+money(kulli)+'</b></div>'+
     (sel!=='الكل'&&!isSvc?'<button class="ghost sm" data-act="delexpcat" data-cat="'+esc(sel)+'" style="margin-top:8px">حذف قسم «'+esc(sel)+'»</button>':'')+'</div>';
   h+='<div class="card"><h2><span>'+(sel==='الكل'?'كل المصاريف':esc(sel))+'</span><span class="pill">'+money(selTotal)+'</span></h2>'+
-    '<div class="grid2"><div class="stat"><b>'+money(selTotal)+'</b><span>إجمالي '+(isSvc?'الصيانة':sel==='الكل'?'المصاريف':'القسم')+'</span></div>'+
+    '<div class="grid2"><div class="stat"><b>'+money(selTotal)+'</b><span>'+(isSvc?'إجمالي الصيانة':sel==='الكل'?'مصاريف (غير الصيانة)':'إجمالي القسم')+'</span></div>'+
     '<div class="stat"><b>'+money(selMonth)+'</b><span>الشهر ده ('+fmtMonth(m)+')</span></div>'+
     '<div class="stat"><b>'+selCount+'</b><span>'+(isSvc?'عدد الصيانات':'عدد الحركات')+'</span></div>'+
     '<div class="stat"><b>'+money(kulli)+'</b><span>الإجمالي الكلي</span></div></div>'+
